@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multimodal Deepfake Detection - Architecture</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --orange: #f0883e;
+    --purple: #a371f7;
+    --red: #f85149;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 2rem;
+    line-height: 1.6;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  h1 { color: var(--accent); margin-bottom: 0.5rem; }
+  h2 { color: var(--purple); margin: 1.5rem 0 0.75rem; font-size: 1.2rem; }
+  h3 { color: var(--orange); margin: 1rem 0 0.5rem; font-size: 1rem; }
+  .subtitle { color: #8b949e; margin-bottom: 2rem; }
+  
+  /* Architecture Diagram */
+  .arch-diagram {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin: 1rem 0;
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+    overflow-x: auto;
+    white-space: pre;
+    line-height: 1.4;
+  }
+  
+  /* Pipeline Steps */
+  .pipeline {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin: 1rem 0;
+  }
+  .step {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem;
+    text-align: center;
+  }
+  .step-num {
+    background: var(--accent);
+    color: var(--bg);
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    margin-bottom: 0.5rem;
+  }
+  .step-title { color: var(--accent); font-weight: 600; margin-bottom: 0.25rem; }
+  .step-desc { font-size: 0.85rem; color: #8b949e; }
+  
+  /* Table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.9rem;
+  }
+  th, td {
+    padding: 0.6rem 1rem;
+    border: 1px solid var(--border);
+    text-align: left;
+  }
+  th { background: var(--card); color: var(--accent); }
+  tr:nth-child(even) { background: rgba(255,255,255,0.02); }
+  
+  /* Code */
+  code {
+    background: rgba(110,118,129,0.4);
+    padding: 0.2em 0.4em;
+    border-radius: 4px;
+    font-size: 0.9em;
+  }
+  pre {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem;
+    overflow-x: auto;
+    margin: 0.5rem 0;
+  }
+  pre code { background: none; padding: 0; }
+  
+  /* Comparison */
+  .comparison {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 1rem 0;
+  }
+  @media (max-width: 768px) { .comparison { grid-template-columns: 1fr; } }
+  .old, .new {
+    background: var(--card);
+    border-radius: 8px;
+    padding: 1rem;
+  }
+  .old { border: 2px solid var(--red); }
+  .new { border: 2px solid var(--green); }
+  .old h3 { color: var(--red); }
+  .new h3 { color: var(--green); }
+  
+  ul { margin: 0.5rem 0 0.5rem 1.5rem; }
+  li { margin: 0.3rem 0; }
+  
+  .highlight { color: var(--accent); font-weight: 600; }
+  .tag {
+    display: inline-block;
+    background: var(--purple);
+    color: white;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    margin-left: 0.5rem;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>🎭 Multimodal Deepfake Detection</h1>
+<p class="subtitle">Transformer-based Architecture — Upgrade from CNN+LSTM</p>
+
+<!-- Architecture Diagram -->
+<h2>System Architecture</h2>
+<div class="arch-diagram">
+┌─────────────────────────────────────────────────────────────────────────┐
+│                         INPUT VIDEO                                     │
+│                    (MP4/AVI with audio track)                           │
+└──────────────────────────────┬──────────────────────────────────────────┘
+                               │
+          ┌────────────────────┴────────────────────┐
+          ▼                                         ▼
+┌─────────────────────┐                 ┌─────────────────────┐
+│   FACE EXTRACTION   │                 │   AUDIO EXTRACTION  │
+│      (MTCNN)        │                 │      (ffmpeg)       │
+│                     │                 │                     │
+│  • GPU-accelerated  │                 │  • 16kHz mono WAV   │
+│  • 16 frames @ 224  │                 │  • 10s max duration │
+│  • Temporal sampling│                 │                     │
+└─────────┬───────────┘                 └──────────┬──────────┘
+          │                                        │
+          ▼                                        ▼
+┌─────────────────────────────────┐   ┌─────────────────────────────────┐
+│      VIDEO ENCODER (ViViT)     │   │      AUDIO ENCODER (AST)       │
+│                                 │   │                                 │
+│  ┌───────────────────────────┐  │   │  ┌───────────────────────────┐  │
+│  │  Patch Embedding          │  │   │  │  Patch Embedding          │  │
+│  │  [T, 3, 224, 224]        │  │   │  │  [1, 128, T] → patches    │  │
+│  │  → [T, 197, 384]         │  │   │  │  → [N+1, 384]            │  │
+│  └─────────────┬─────────────┘  │   │  └─────────────┬─────────────┘  │
+│                ▼                │   │                ▼                │
+│  ┌───────────────────────────┐  │   │  ┌───────────────────────────┐  │
+│  │  Spatial Transformer ×4   │  │   │  │  Transformer ×4           │  │
+│  │  (per-frame processing)   │  │   │  │  (spectrogram patches)    │  │
+│  └─────────────┬─────────────┘  │   │  └─────────────┬─────────────┘  │
+│                ▼                │   │                ▼                │
+│  ┌───────────────────────────┐  │   │  ┌───────────────────────────┐  │
+│  │  Temporal Transformer ×2  │  │   │  │  CLS Token                │  │
+│  │  (frame CLS sequence)     │  │   │  │  → [384] audio embedding  │  │
+│  └─────────────┬─────────────┘  │   │  └─────────────┬─────────────┘  │
+│                ▼                │   └────────────────┼────────────────┘
+│  ┌───────────────────────────┐  │                   │
+│  │  Temporal CLS Pooling     │  │                   │
+│  │  → [384] video embedding  │  │                   │
+│  └─────────────┬─────────────┘  │                   │
+└────────────────┼────────────────┘                   │
+                 │                                    │
+                 └──────────────┬─────────────────────┘
+                                ▼
+              ┌─────────────────────────────────────┐
+              │          FUSION MODULE              │
+              │                                     │
+              │  Concat(384 + 384 = 768)            │
+              │  → LayerNorm                        │
+              │  → Linear(768 → 256) + GELU        │
+              │  → Dropout(0.3)                     │
+              │  → Linear(256 → 2)                  │
+              │                                     │
+              │  OUTPUT: [P(FAKE), P(REAL)]         │
+              └─────────────────────────────────────┘
+</div>
+
+<!-- Data Pipeline -->
+<h2>Data Pipeline Steps</h2>
+<div class="pipeline">
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-title">Video Input</div>
+    <div class="step-desc">Load MP4/AVI video file with audio track</div>
+  </div>
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-title">Face Extraction</div>
+    <div class="step-desc">MTCNN detects and crops faces from T frames</div>
+  </div>
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-title">Audio Extraction</div>
+    <div class="step-desc">ffmpeg extracts 16kHz mono WAV</div>
+  </div>
+  <div class="step">
+    <div class="step-num">4</div>
+    <div class="step-title">Mel Spectrogram</div>
+    <div class="step-desc">Convert audio to 128-bin mel spectrogram</div>
+  </div>
+  <div class="step">
+    <div class="step-num">5</div>
+    <div class="step-title">Augmentation</div>
+    <div class="step-desc">Flip, rotate, color jitter + SpecAugment</div>
+  </div>
+  <div class="step">
+    <div class="step-num">6</div>
+    <div class="step-title">Predict</div>
+    <div class="step-desc">Fusion model outputs FAKE/REAL confidence</div>
+  </div>
+</div>
+
+<!-- Training Strategy -->
+<h2>Two-Stage Training Strategy</h2>
+<table>
+  <tr>
+    <th>Stage</th>
+    <th>Frozen</th>
+    <th>Trainable</th>
+    <th>Learning Rate</th>
+    <th>Epochs</th>
+    <th>Purpose</th>
+  </tr>
+  <tr>
+    <td><b>1</b></td>
+    <td>Video + Audio encoders</td>
+    <td>Fusion MLP only</td>
+    <td>1e-3</td>
+    <td>10</td>
+    <td>Learn cross-modal combination without destroying pretrained features</td>
+  </tr>
+  <tr>
+    <td><b>2</b></td>
+    <td>Nothing</td>
+    <td>All parameters</td>
+    <td>1e-5 (enc) / 1e-4 (head)</td>
+    <td>30</td>
+    <td>Fine-tune entire model end-to-end</td>
+  </tr>
+</table>
+
+<!-- Comparison -->
+<h2>Old vs New</h2>
+<div class="comparison">
+  <div class="old">
+    <h3>❌ Old (CNN + LSTM)</h3>
+    <ul>
+      <li>ResNeXt50 CNN backbone</li>
+      <li>1-layer LSTM temporal model</li>
+      <li>No audio support</li>
+      <li>CPU face extraction (slow)</li>
+      <li>No data augmentation</li>
+      <li>Fixed learning rate</li>
+      <li>Only accuracy metric</li>
+      <li>93.58% (100 frames, video-only)</li>
+    </ul>
+  </div>
+  <div class="new">
+    <h3>✅ New (Transformer)</h3>
+    <ul>
+      <li>ViViT (Video Vision Transformer) <span class="tag">NEW</span></li>
+      <li>AST (Audio Spectrogram Transformer) <span class="tag">NEW</span></li>
+      <li>Audio-Visual fusion <span class="tag">NEW</span></li>
+      <li>GPU MTCNN face extraction</li>
+      <li>Video + Audio augmentation</li>
+      <li>Cosine scheduling + warmup</li>
+      <li>Accuracy, AUC, EER, F1</li>
+      <li>96-98% (estimated, multimodal)</li>
+    </ul>
+  </div>
+</div>
+
+<!-- Hardware Configs -->
+<h2>Hardware Configurations</h2>
+<table>
+  <tr>
+    <th>Parameter</th>
+    <th>Laptop (RTX 5060 8GB)</th>
+    <th>HPC (A100-40GB)</th>
+  </tr>
+  <tr>
+    <td>Video Encoder</td>
+    <td>ViT-Tiny (384-dim)</td>
+    <td>ViT-Base (768-dim)</td>
+  </tr>
+  <tr>
+    <td>Audio Encoder</td>
+    <td>AST-Small (384-dim)</td>
+    <td>AST-Base (768-dim)</td>
+  </tr>
+  <tr>
+    <td>Sequence Length</td>
+    <td>16 frames</td>
+    <td>32 frames</td>
+  </tr>
+  <tr>
+    <td>Batch Size</td>
+    <td>4</td>
+    <td>16</td>
+  </tr>
+  <tr>
+    <td>Gradient Checkpointing</td>
+    <td>ON</td>
+    <td>OFF</td>
+  </tr>
+  <tr>
+    <td>Est. Training Time</td>
+    <td>~8 hours</td>
+    <td>~2 hours</td>
+  </tr>
+</table>
+
+<!-- File Structure -->
+<h2>File Structure</h2>
+<pre><code>Transformer based/
+├── configs/
+│   ├── default.yaml          # Laptop config
+│   └── hpc.yaml              # HPC config
+├── data/
+│   ├── dataset.py            # Face extraction, audio extraction, Dataset class
+│   └── create_test_data.py   # Synthetic test data generator
+├── models/
+│   └── multimodal_model.py   # Video encoder, audio encoder, fusion module
+├── training/
+│   └── trainer.py            # Two-stage training loop with AMP
+├── inference/
+│   └── predict.py            # Prediction and evaluation
+├── ml_app/
+│   └── views.py              # Django integration
+├── main.py                   # Training entry point
+├── requirements.txt
+└── README.md</code></pre>
+
+<!-- Quick Start -->
+<h2>Quick Start</h2>
+<pre><code># 1. Install dependencies
+pip install -r requirements.txt
+
+# 2. Create test data (synthetic)
+python data/create_test_data.py
+
+# 3. Train (laptop)
+python main.py --config configs/default.yaml
+
+# 4. Train (HPC A100)
+python main.py --config configs/hpc.yaml
+
+# 5. Predict
+python inference/predict.py --mode predict --video path/to/video.mp4 --model checkpoints/best_model_stage2.pt
+
+# 6. Evaluate
+python inference/predict.py --mode evaluate --data_dir data/val --model checkpoints/best_model_stage2.pt</code></pre>
+
+<!-- Recommended Datasets -->
+<h2>Recommended Datasets (Audio-Visual)</h2>
+<table>
+  <tr>
+    <th>Dataset</th>
+    <th>Samples</th>
+    <th>Type</th>
+    <th>Description</th>
+  </tr>
+  <tr>
+    <td><b>FakeAVCeleb</b></td>
+    <td>500+ celebs</td>
+    <td>Audio-Visual</td>
+    <td>Purpose-built for multimodal deepfake detection</td>
+  </tr>
+  <tr>
+    <td><b>Celeb-DF v2</b></td>
+    <td>5,900+</td>
+    <td>Video+Audio</td>
+    <td>High-quality celebrity deepfakes with audio</td>
+  </tr>
+  <tr>
+    <td><b>KoDF</b></td>
+    <td>62,000+</td>
+    <td>Audio-Visual</td>
+    <td>Korean deepfake dataset, large scale</td>
+  </tr>
+  <tr>
+    <td><b>LAV-DF</b></td>
+    <td>36,000+</td>
+    <td>Audio-Visual</td>
+    <td>High-quality manipulated audio-visual</td>
+  </tr>
+  <tr>
+    <td><b>AV-Deepfake1M</b></td>
+    <td>1M+</td>
+    <td>Audio-Visual</td>
+    <td>Largest multimodal deepfake dataset</td>
+  </tr>
+</table>
+
+<h2>Key Advantages of Transformer Architecture</h2>
+<ul>
+  <li><span class="highlight">Global temporal attention</span> — Captures long-range dependencies across all frames, unlike LSTM's sequential bottleneck</li>
+  <li><span class="highlight">Multimodal fusion</span> — Combines visual artifacts (face inconsistencies) with audio artifacts (synthetic voice, lip-sync errors)</li>
+  <li><span class="highlight">Pretrained representations</span> — ImageNet-21K (video) + AudioSet (audio) pretrained weights provide strong priors</li>
+  <li><span class="highlight">Memory efficiency</span> — Gradient checkpointing + mixed precision allows training on consumer GPUs</li>
+  <li><span class="highlight">Modular design</span> — Each encoder can be used independently (video-only / audio-only ablation studies)</li>
+  <li><span class="highlight">Scalable</span> — Config switches between tiny (laptop) and base (HPC) architectures</li>
+</ul>
+
+<br>
+<p style="text-align:center;color:#8b949e;">
+  Generated for Shashank | IIT Jodhpur | Deepfake Detection Project
+</p>
+
+</div>
+</body>
+</html>

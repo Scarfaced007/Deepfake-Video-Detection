@@ -1,5 +1,22 @@
 # Deepfake detection using Deep Learning (ResNext and LSTM)
 
+## Transformer-based pipeline (added 2026)
+
+Alongside the original ResNext + LSTM work, this repository now includes a
+**transformer-based** detection pipeline:
+
+- `Transformer based/` — training (`train_pretrained.py`, `train_scratch.py`),
+  inference (`inference/`), model definitions (`models/`), and configs
+  (`configs/default.yaml`, `from_scratch.yaml`, `hpc.yaml`).
+- Start at `Transformer based/README.md`, then `python run_pipeline.py`; the
+  single-command path lives in `run_simple.py`. `architecture.html` shows the
+  model layout.
+- Datasets, checkpoints and virtual environments are **not** committed
+  (see `.gitignore`) — reproduce them with `requirements.txt` and the scripts.
+
+The original CNN-based project is unchanged and documented below — credit to
+the upstream authors.
+
 ## Give a Star⭐ to repo and Don't forget to <a href="https://www.buymeacoffee.com/abhijitjadhav" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee" style="height: 35px !important;width: 174px !important;box-shadow: 0px 3px 2px 0px rgba(190, 190, 190, 0.5) !important;-webkit-box-shadow: 0px 3px 2px 0px rgba(190, 190, 190, 0.5) !important;" ></a> 
 
 </a>

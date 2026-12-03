@@ -1,0 +1,114 @@
+# =============================================================================
+# Multimodal Deepfake Detection - Configuration
+# =============================================================================
+# Hardware targets:
+#   - laptop:  RTX 5060 8GB VRAM, 24GB RAM  (small model, batch_size=4)
+#   - hpc:     A100-40GB (single GPU)       (base model, batch_size=16)
+# =============================================================================
+
+# ── Hardware Profile ─────────────────────────────────────────────────────────
+# Options: "laptop" | "hpc"
+hardware: laptop
+
+# ── Model Architecture ───────────────────────────────────────────────────────
+model:
+  # Video encoder
+  video_encoder:
+    type: "vit_tiny"                # vit_tiny (8GB) | vit_base (A100)
+    pretrained: "imagenet21k"       # imagenet21k | imagenet1k | none
+    freeze_backbone: true           # Stage 1: freeze, Stage 2: unfreeze
+    temporal_dim: 384               # 384 (tiny) | 768 (base)
+    temporal_layers: 2              # Temporal transformer layers
+    temporal_heads: 4               # Attention heads
+    temporal_max_len: 32            # Max sequence length
+    dropout: 0.1
+  
+  # Audio encoder
+  audio_encoder:
+    type: "ast_small"               # ast_small (8GB) | ast_base (A100)
+    pretrained: "audioset"          # audioset | none
+    freeze_backbone: true
+    audio_dim: 384                  # 384 (small) | 768 (base)
+    sample_rate: 16000
+    n_mels: 128
+    n_fft: 1024
+    hop_length: 512
+    max_audio_len: 160000           # 10 seconds @ 16kHz
+    dropout: 0.1
+  
+  # Fusion module
+  fusion:
+    type: "concat_mlp"              # concat_mlp | attention
+    hidden_dim: 256                 # 256 (small) | 512 (base)
+    dropout: 0.3
+    num_classes: 2
+
+# ── Data ─────────────────────────────────────────────────────────────────────
+data:
+  video:
+    sequence_length: 16             # Frames per video clip
+    frame_size: 224                 # Input resolution
+    face_extractor: "mtcnn"         # mtcnn | retinaface
+    min_face_size: 40
+  
+  audio:
+    duration: 10.0                  # Seconds of audio to use
+    sample_rate: 16000
+  
+  augmentation:
+    enabled: true
+    horizontal_flip: 0.5
+    rotation: 10
+    color_jitter: 0.2
+    random_erasing: 0.2
+    audio_freq_mask: 15
+    audio_time_mask: 35
+
+# ── Training ─────────────────────────────────────────────────────────────────
+training:
+  # Stage 1: Train only fusion head
+  stage1:
+    epochs: 10
+    lr: 0.001
+    weight_decay: 0.01
+    batch_size: 4                   # 8 for hpc
+    warmup_epochs: 2
+    label_smoothing: 0.1
+  
+  # Stage 2: Fine-tune entire model
+  stage2:
+    epochs: 30
+    lr_encoder: 0.00001             # 10x lower for pretrained backbones
+    lr_head: 0.0001
+    weight_decay: 0.05
+    batch_size: 4                   # 16 for hpc
+    warmup_epochs: 2
+    label_smoothing: 0.1
+  
+  # Loss
+  loss:
+    type: "weighted_cross_entropy"  # weighted_cross_entropy | focal
+    fake_weight: 3.0                # Weight for FAKE class (minority)
+    focal_gamma: 2.0                # For focal loss
+  
+  # Scheduler
+  scheduler: "cosine_warmup"        # cosine_warmup | step
+  
+  # Optimization
+  optimizer: "adamw"
+  gradient_clip: 1.0
+  mixed_precision: true             # AMP for memory savings
+  gradient_checkpointing: true      # For larger models
+
+# ── Evaluation ───────────────────────────────────────────────────────────────
+evaluation:
+  metrics: ["accuracy", "auc", "eer", "f1"]
+  threshold: 0.5
+
+# ── Paths ────────────────────────────────────────────────────────────────────
+paths:
+  data_root: "./data"
+  face_data: "./data/face_cropped"
+  audio_data: "./data/audio_features"
+  checkpoints: "./checkpoints"
+  logs: "./logs"

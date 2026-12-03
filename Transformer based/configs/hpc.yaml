@@ -1,0 +1,111 @@
+# =============================================================================
+# Multimodal Deepfake Detection - HPC Configuration (A100-40GB)
+# =============================================================================
+# For use on IITJ HPC DGX cluster (2 nodes × 8× A100-40GB)
+# =============================================================================
+
+# ── Hardware Profile ─────────────────────────────────────────────────────────
+hardware: hpc
+
+# ── Model Architecture ───────────────────────────────────────────────────────
+model:
+  # Video encoder - larger model for HPC
+  video_encoder:
+    type: "vit_base"                # vit_base for A100
+    pretrained: "imagenet21k"
+    freeze_backbone: true
+    temporal_dim: 768               # 768 (base)
+    temporal_layers: 4              # More layers for HPC
+    temporal_heads: 8
+    temporal_max_len: 64            # Longer sequences
+    dropout: 0.1
+  
+  # Audio encoder - larger model for HPC
+  audio_encoder:
+    type: "ast_base"                # ast_base for A100
+    pretrained: "audioset"
+    freeze_backbone: true
+    audio_dim: 768                  # 768 (base)
+    sample_rate: 16000
+    n_mels: 128
+    n_fft: 1024
+    hop_length: 512
+    max_audio_len: 160000
+    dropout: 0.1
+  
+  # Fusion module
+  fusion:
+    type: "concat_mlp"
+    hidden_dim: 512                 # Larger for HPC
+    dropout: 0.3
+    num_classes: 2
+
+# ── Data ─────────────────────────────────────────────────────────────────────
+data:
+  video:
+    sequence_length: 32             # More frames for HPC
+    frame_size: 224
+    face_extractor: "mtcnn"
+    min_face_size: 40
+  
+  audio:
+    duration: 10.0
+    sample_rate: 16000
+  
+  augmentation:
+    enabled: true
+    horizontal_flip: 0.5
+    rotation: 10
+    color_jitter: 0.2
+    random_erasing: 0.2
+    audio_freq_mask: 15
+    audio_time_mask: 35
+
+# ── Training ─────────────────────────────────────────────────────────────────
+training:
+  # Stage 1: Train only fusion head
+  stage1:
+    epochs: 15
+    lr: 0.001
+    weight_decay: 0.01
+    batch_size: 16                  # Larger for A100
+    warmup_epochs: 3
+    label_smoothing: 0.1
+  
+  # Stage 2: Fine-tune entire model
+  stage2:
+    epochs: 50
+    lr_encoder: 0.00001
+    lr_head: 0.0001
+    weight_decay: 0.05
+    batch_size: 16
+    warmup_epochs: 3
+    label_smoothing: 0.1
+  
+  # Loss
+  loss:
+    type: "weighted_cross_entropy"
+    fake_weight: 3.0
+    focal_gamma: 2.0
+  
+  # Scheduler
+  scheduler: "cosine_warmup"
+  
+  # Optimization
+  optimizer: "adamw"
+  gradient_clip: 1.0
+  mixed_precision: true
+  gradient_checkpointing: false     # Not needed on A100
+
+# ── Evaluation ───────────────────────────────────────────────────────────────
+evaluation:
+  metrics: ["accuracy", "auc", "eer", "f1"]
+  threshold: 0.5
+
+# ── Paths ────────────────────────────────────────────────────────────────────
+paths:
+  data_root: "./data"
+  face_data: "./data/face_cropped"
+  audio_data: "./data/audio_features"
+  checkpoints: "./checkpoints"
+  logs: "./logs"

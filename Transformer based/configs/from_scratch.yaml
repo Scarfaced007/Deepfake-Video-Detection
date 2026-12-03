@@ -1,0 +1,119 @@
+# =============================================================================
+# Multimodal Deepfake Detection - FROM SCRATCH Configuration
+# =============================================================================
+# No pretrained weights used. Model is trained entirely from scratch.
+# This requires smaller models and longer training, but proves the concept.
+# =============================================================================
+
+# ── Hardware Profile ─────────────────────────────────────────────────────────
+hardware: laptop
+
+# ── Model Architecture ───────────────────────────────────────────────────────
+model:
+  # Video encoder - smaller for from-scratch training
+  video_encoder:
+    type: "vit_tiny_scratch"
+    pretrained: "none"              # NO PRETRAINED WEIGHTS
+    freeze_backbone: false          # All trainable
+    embed_dim: 256                  # Smaller than pretrained version (384)
+    patch_size: 16
+    spatial_layers: 3               # Fewer layers (less overfitting)
+    temporal_layers: 2
+    temporal_max_len: 32
+    num_heads: 4
+    ff_dim: 512                     # feedforward dim
+    dropout: 0.2                    # Higher dropout for regularization
+  
+  # Audio encoder - smaller for from-scratch training
+  audio_encoder:
+    type: "ast_small_scratch"
+    pretrained: "none"              # NO PRETRAINED WEIGHTS
+    freeze_backbone: false
+    embed_dim: 256                  # Smaller
+    sample_rate: 16000
+    n_mels: 128
+    n_fft: 1024
+    hop_length: 512
+    patch_size: [16, 16]
+    num_layers: 3                   # Fewer layers
+    num_heads: 4
+    ff_dim: 512
+    max_audio_len: 160000
+    dropout: 0.2
+  
+  # Fusion module
+  fusion:
+    type: "concat_mlp"
+    hidden_dim: 128                 # Smaller
+    dropout: 0.4                    # Higher dropout
+    num_classes: 2
+
+# ── Data ─────────────────────────────────────────────────────────────────────
+data:
+  video:
+    sequence_length: 16
+    frame_size: 224
+    face_extractor: "mtcnn"
+    min_face_size: 40
+  
+  audio:
+    duration: 10.0
+    sample_rate: 16000
+  
+  augmentation:
+    enabled: true
+    horizontal_flip: 0.5
+    rotation: 15                    # More augmentation needed
+    color_jitter: 0.3               # More augmentation
+    random_erasing: 0.3             # More regularization
+    audio_freq_mask: 20             # Stronger SpecAugment
+    audio_time_mask: 50
+
+# ── Training ─────────────────────────────────────────────────────────────────
+training:
+  # Single stage - train everything together (no pretrained weights to preserve)
+  stage1:
+    epochs: 50                      # More epochs needed
+    lr: 0.0005                      # Lower LR for stability
+    weight_decay: 0.05              # Stronger regularization
+    batch_size: 4
+    warmup_epochs: 5                # Longer warmup
+    label_smoothing: 0.15           # More smoothing
+  
+  # Stage 2 not needed for from-scratch (no pretrained to unfreeze)
+  stage2:
+    epochs: 0                       # Disabled
+    lr_encoder: 0.0
+    lr_head: 0.0
+    weight_decay: 0.0
+    batch_size: 4
+    warmup_epochs: 0
+    label_smoothing: 0.0
+  
+  # Loss
+  loss:
+    type: "focal"                   # Focal loss handles class imbalance better
+    fake_weight: 3.0
+    focal_gamma: 2.5                # Higher gamma for harder mining
+  
+  # Scheduler
+  scheduler: "cosine_warmup"
+  
+  # Optimization
+  optimizer: "adamw"
+  gradient_clip: 1.0
+  mixed_precision: true
+  gradient_checkpointing: true      # Save memory for longer training
+
+# ── Evaluation ───────────────────────────────────────────────────────────────
+evaluation:
+  metrics: ["accuracy", "auc", "eer", "f1"]
+  threshold: 0.5
+
+# ── Paths ────────────────────────────────────────────────────────────────────
+paths:
+  data_root: "./data"
+  face_data: "./data/face_cropped"
+  audio_data: "./data/audio_features"
+  checkpoints: "./checkpoints_scratch"
+  logs: "./logs_scratch"
