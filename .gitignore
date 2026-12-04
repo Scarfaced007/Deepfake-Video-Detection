@@ -1,26 +1,26 @@
-# Local ML workspace: datasets, environments, checkpoints and logs stay local.
-# Anything here is reproducible or too large for GitHub (>100 MB per-file cap).
+# Local ML workspace — datasets, environments and checkpoints stay on disk.
+# Only source, configs and docs are committed. The full original project
+# (including the earlier third-party code) is archived locally in
+# ../Deepfake-Video-Detection_BTP.zip and tagged `pre-cleanup` in git history.
 
-# Transformer-based pipeline — local runtime artefacts
+# Datasets and generated caches (source files in this folder are committed)
+Transformer based/data/*/
 Transformer based/downloads/
-Transformer based/data/
 Transformer based/checkpoints_pre/
 Transformer based/checkpoints_real/
 Transformer based/checkpoints_simple/
 Transformer based/checkpoints_*/
+
+# Environment and Python artefacts
 Transformer based/.venv/
 Transformer based/venv/
 Transformer based/__pycache__/
 Transformer based/*.log
-
-# CNN-based workspace: already published as the top-level Django Application
-# and Model Creation folders; the local copy additionally carries ~273 MB of
-# datasets, docs and a nested checkout, so it is not re-committed.
-CNN Based/
-
-# Generic Python artefacts
 __pycache__/
 *.py[cod]
 .venv/
 venv/
 *.log
+
+# Earlier CNN-based workspace (superseded, kept local only)
+CNN Based/
